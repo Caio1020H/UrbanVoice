@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UrbanVoice — Denúncias de Infraestrutura Urbana</title>
+  <meta name="description" content="Plataforma cidadã para registrar, validar e acompanhar problemas de infraestrutura urbana com transparência e pressão pública organizada." />
+  <meta name="theme-color" content="#0D0F14" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/pages.css" />
+</head>
+<body data-page="feed">
+
+  <!-- ══════════════════════════════════════════
+       AUTH OVERLAY
+  ══════════════════════════════════════════ -->
+  <div id="auth-overlay" class="auth-overlay hidden">
+    <div class="auth-container">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="18" fill="#F97316"/>
+            <path d="M18 8C13.582 8 10 11.582 10 16c0 6 8 14 8 14s8-8 8-14c0-4.418-3.582-8-8-8zm0 11a3 3 0 110-6 3 3 0 010 6z" fill="white"/>
+          </svg>
+          <span class="auth-logo-text">UrbanVoice</span>
+        </div>
+        <p class="auth-tagline">Sua denúncia não será ignorada.</p>
+      </div>
+
+      <!-- Tab switcher -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Entrar</button>
+        <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Cadastrar</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" placeholder="seu@email.com" required />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Senha</label>
+          <input type="password" id="login-password" placeholder="••••••••" required />
+        </div>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Entrar</button>
+        <p class="auth-demo-hint">Demo: <strong>demo@urbanvoice.app</strong> / <strong>demo123</strong></p>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="reg-name">Nome completo</label>
+          <input type="text" id="reg-name" placeholder="Seu nome" required />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">E-mail</label>
+          <input type="email" id="reg-email" placeholder="seu@email.com" required />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Senha</label>
+          <input type="password" id="reg-password" placeholder="Mínimo 6 caracteres" minlength="6" required />
+        </div>
+        <div class="form-group">
+          <label for="reg-neighborhood">Bairro / Comunidade</label>
+          <input type="text" id="reg-neighborhood" placeholder="Ex: Vila Madalena" />
+        </div>
+        <div id="register-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Criar conta</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       TOP HEADER
+  ══════════════════════════════════════════ -->
+  <header class="app-header" id="app-header">
+    <div class="header-left">
+      <div class="app-logo">
+        <svg width="28" height="28" viewBox="0 0 36 36" fill="none">
+          <circle cx="18" cy="18" r="18" fill="#F97316"/>
+          <path d="M18 8C13.582 8 10 11.582 10 16c0 6 8 14 8 14s8-8 8-14c0-4.418-3.582-8-8-8zm0 11a3 3 0 110-6 3 3 0 010 6z" fill="white"/>
+        </svg>
+        <span class="app-name">UrbanVoice</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="icon-btn" id="notification-btn" title="Notificações">
+        <i data-lucide="bell" width="20" height="20"></i>
+        <span class="notif-dot hidden"></span>
+      </button>
+      <button class="avatar-btn" id="profile-btn" onclick="navigate('profile')">
+        <div class="user-avatar" id="header-avatar">U</div>
+      </button>
+    </div>
+  </header>
+
+  <!-- ══════════════════════════════════════════
+       MAIN APP CONTAINER
+  ══════════════════════════════════════════ -->
+  <main class="app-main" id="app-main">
+
+    <!-- ─── PAGE: FEED ─── -->
+    <section id="page-feed" class="page active">
+      <div class="page-header">
+        <h1 class="page-title">Denúncias</h1>
+        <div class="feed-filters" id="feed-filters">
+          <button class="filter-chip active" data-filter="all">Todas</button>
+          <button class="filter-chip" data-filter="buraco">Buracos</button>
+          <button class="filter-chip" data-filter="saneamento">Saneamento</button>
+          <button class="filter-chip" data-filter="iluminacao">Iluminação</button>
+          <button class="filter-chip" data-filter="eletricidade">Eletricidade</button>
+          <button class="filter-chip" data-filter="alagamento">Alagamento</button>
+          <button class="filter-chip" data-filter="calcada">Calçada</button>
+          <button class="filter-chip" data-filter="lixo">Lixo</button>
+          <button class="filter-chip" data-filter="outro">Outro</button>
+        </div>
+        <div class="sort-bar">
+          <span class="sort-label">Ordenar:</span>
+          <select id="sort-select" class="sort-select" onchange="renderFeed()">
+            <option value="score">Score de Urgência</option>
+            <option value="recent">Mais recentes</option>
+            <option value="confirmations">Mais confirmadas</option>
+          </select>
+        </div>
+      </div>
+      <div class="feed-list" id="feed-list">
+        <!-- Cards rendered by JS -->
+      </div>
+      <div class="feed-empty hidden" id="feed-empty">
+        <i data-lucide="search-x" width="48" height="48"></i>
+        <p>Nenhuma denúncia encontrada.</p>
+      </div>
+    </section>
+
+    <!-- ─── PAGE: MAP ─── -->
+    <section id="page-map" class="page">
+      <div id="map-container"></div>
+      <div class="map-panel" id="map-panel">
+        <div class="map-panel-header">
+          <h2>Mapa de problemas</h2>
+          <div class="map-legend">
+            <span class="legend-dot critical"></span> Crítico
+            <span class="legend-dot high"></span> Alto
+            <span class="legend-dot medium"></span> Médio
+            <span class="legend-dot low"></span> Baixo
+          </div>
+        </div>
+        <div class="map-filters">
+          <select id="map-filter-cat" class="sort-select" onchange="updateMapMarkers()">
+            <option value="all">Todas categorias</option>
+            <option value="buraco">Buracos</option>
+            <option value="saneamento">Saneamento</option>
+            <option value="iluminacao">Iluminação</option>
+            <option value="eletricidade">Eletricidade</option>
+            <option value="alagamento">Alagamento</option>
+            <option value="calcada">Calçada</option>
+            <option value="lixo">Lixo</option>
+            <option value="outro">Outro</option>
+          </select>
+          <select id="map-filter-status" class="sort-select" onchange="updateMapMarkers()">
+            <option value="all">Todos os status</option>
+            <option value="criada">Criada</option>
+            <option value="validacao">Em validação</option>
+            <option value="confirmada">Confirmada</option>
+            <option value="reportada">Reportada</option>
+            <option value="analise">Em análise</option>
+            <option value="resolvida">Resolvida</option>
+          </select>
+        </div>
+        <div class="map-stats" id="map-stats">
+          <div class="map-stat"><span id="stat-total">0</span><small>Total</small></div>
+          <div class="map-stat"><span id="stat-critical">0</span><small>Críticas</small></div>
+          <div class="map-stat"><span id="stat-resolved">0</span><small>Resolvidas</small></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE: NEW REPORT ─── -->
+    <section id="page-new" class="page">
+      <div class="page-header">
+        <h1 class="page-title">Nova Denúncia</h1>
+        <p class="page-subtitle">Documente o problema em menos de 1 minuto</p>
+      </div>
+
+      <!-- Step indicators -->
+      <div class="steps-indicator">
+        <div class="step active" id="step-ind-1">
+          <div class="step-circle">1</div>
+          <span>Informações</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="step-ind-2">
+          <div class="step-circle">2</div>
+          <span>Localização</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="step-ind-3">
+          <div class="step-circle">3</div>
+          <span>Confirmar</span>
+        </div>
+      </div>
+
+      <!-- Step 1: Info -->
+      <div class="form-step active" id="form-step-1">
+        <div class="form-group">
+          <label for="new-title">Título <span class="required">*</span></label>
+          <input type="text" id="new-title" placeholder="Ex: Buraco enorme na Rua das Flores" maxlength="80" required />
+          <span class="char-count" id="title-count">0/80</span>
+        </div>
+        <div class="form-group">
+          <label for="new-category">Categoria <span class="required">*</span></label>
+          <select id="new-category" required>
+            <option value="">Selecione a categoria</option>
+            <option value="buraco">🕳️ Buraco / Cratera</option>
+            <option value="saneamento">💧 Saneamento / Esgoto</option>
+            <option value="iluminacao">💡 Iluminação Pública</option>
+            <option value="eletricidade">⚡ Eletricidade / Fiação</option>
+            <option value="alagamento">🌊 Alagamento / Enchente</option>
+            <option value="calcada">🚶 Calçada / Acessibilidade</option>
+            <option value="lixo">🗑️ Lixo / Descarte Irregular</option>
+            <option value="outro">📍 Outro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="new-description">Descrição <span class="required">*</span></label>
+          <textarea id="new-description" placeholder="Descreva o problema com detalhes: onde está, há quanto tempo existe, o que está causando..." rows="4" maxlength="500" required></textarea>
+          <span class="char-count" id="desc-count">0/500</span>
+        </div>
+        <div class="form-group">
+          <label for="new-severity">Gravidade do problema <span class="required">*</span></label>
+          <div class="severity-selector" id="severity-selector">
+            <button type="button" class="severity-btn" data-value="1">
+              <span class="severity-icon">😟</span>
+              <span>Leve</span>
+            </button>
+            <button type="button" class="severity-btn" data-value="2">
+              <span class="severity-icon">😰</span>
+              <span>Moderado</span>
+            </button>
+            <button type="button" class="severity-btn" data-value="3">
+              <span class="severity-icon">😨</span>
+              <span>Grave</span>
+            </button>
+            <button type="button" class="severity-btn" data-value="4">
+              <span class="severity-icon">😱</span>
+              <span>Crítico</span>
+            </button>
+            <button type="button" class="severity-btn" data-value="5">
+              <span class="severity-icon">🆘</span>
+              <span>Emergência</span>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="new-affected">Pessoas afetadas (estimativa)</label>
+          <input type="number" id="new-affected" placeholder="Ex: 200" min="1" max="100000" />
+        </div>
+        <div class="form-group">
+          <label>Foto do problema <span class="required">*</span></label>
+          <div class="image-upload-area" id="image-upload-area" onclick="document.getElementById('new-image').click()">
+            <input type="file" id="new-image" accept="image/*" style="display:none" onchange="handleImageUpload(event)" />
+            <div class="upload-placeholder" id="upload-placeholder">
+              <i data-lucide="camera" width="32" height="32"></i>
+              <span>Toque para adicionar foto</span>
+              <small>JPG, PNG ou WEBP • Máx 5MB</small>
+            </div>
+            <img id="image-preview" class="hidden" alt="Preview" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-full" onclick="goToStep(2)">
+          Próximo: Localização
+          <i data-lucide="arrow-right" width="16" height="16"></i>
+        </button>
+      </div>
+
+      <!-- Step 2: Location -->
+      <div class="form-step" id="form-step-2">
+        <div class="form-group">
+          <label>Localização <span class="required">*</span></label>
+          <div class="location-box" id="location-box">
+            <div class="location-status" id="location-status">
+              <i data-lucide="map-pin" width="20" height="20"></i>
+              <span id="location-text">Aguardando localização...</span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="getLocation()" id="get-location-btn">
+              <i data-lucide="crosshair" width="16" height="16"></i>
+              Usar minha localização
+            </button>
+          </div>
+          <div id="new-report-map" class="new-report-map"></div>
+        </div>
+        <div class="form-group">
+          <label for="new-address">Endereço / Ponto de referência</label>
+          <input type="text" id="new-address" placeholder="Ex: Rua das Flores, 123, próximo à escola" />
+        </div>
+        <div class="form-nav">
+          <button type="button" class="btn btn-ghost" onclick="goToStep(1)">
+            <i data-lucide="arrow-left" width="16" height="16"></i>
+            Voltar
+          </button>
+          <button type="button" class="btn btn-primary" onclick="goToStep(3)">
+            Próximo: Confirmar
+            <i data-lucide="arrow-right" width="16" height="16"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 3: Confirm -->
+      <div class="form-step" id="form-step-3">
+        <div class="confirm-preview" id="confirm-preview">
+          <!-- filled by JS -->
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="confirm-terms" required />
+            <span>Confirmo que esta denúncia é verdadeira e se refere a um problema de infraestrutura pública. Entendo que denúncias falsas afetam minha reputação na plataforma.</span>
+          </label>
+        </div>
+        <div class="form-nav">
+          <button type="button" class="btn btn-ghost" onclick="goToStep(2)">
+            <i data-lucide="arrow-left" width="16" height="16"></i>
+            Voltar
+          </button>
+          <button type="button" class="btn btn-primary" onclick="submitReport()" id="submit-btn">
+            <i data-lucide="send" width="16" height="16"></i>
+            Publicar Denúncia
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE: RANKING ─── -->
+    <section id="page-ranking" class="page">
+      <div class="page-header">
+        <h1 class="page-title">Ranking de Urgência</h1>
+        <p class="page-subtitle">Problemas priorizados por impacto real na comunidade</p>
+      </div>
+      <div class="ranking-list" id="ranking-list">
+        <!-- Cards rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ─── PAGE: PROFILE ─── -->
+    <section id="page-profile" class="page">
+      <div class="profile-header" id="profile-header">
+        <!-- rendered by JS -->
+      </div>
+      <div class="profile-tabs">
+        <button class="profile-tab active" data-ptab="my-reports" onclick="switchProfileTab('my-reports', this)">Minhas Denúncias</button>
+        <button class="profile-tab" data-ptab="validated" onclick="switchProfileTab('validated', this)">Validadas por mim</button>
+      </div>
+      <div class="profile-content" id="profile-content">
+        <!-- rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ─── PAGE: DETAIL ─── -->
+    <section id="page-detail" class="page">
+      <div class="detail-back">
+        <button class="btn btn-ghost btn-sm" onclick="history.back() || navigate('feed')" id="back-btn">
+          <i data-lucide="arrow-left" width="16" height="16"></i>
+          Voltar
+        </button>
+      </div>
+      <div id="detail-content">
+        <!-- rendered by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ══════════════════════════════════════════
+       BOTTOM NAVIGATION
+  ══════════════════════════════════════════ -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="nav-item active" data-page="feed" onclick="navigate('feed')" id="nav-feed">
+      <i data-lucide="newspaper" width="22" height="22"></i>
+      <span>Feed</span>
+    </button>
+    <button class="nav-item" data-page="map" onclick="navigate('map')" id="nav-map">
+      <i data-lucide="map" width="22" height="22"></i>
+      <span>Mapa</span>
+    </button>
+    <button class="nav-item nav-fab" onclick="navigate('new')" id="nav-new">
+      <div class="fab-circle">
+        <i data-lucide="plus" width="28" height="28"></i>
+      </div>
+    </button>
+    <button class="nav-item" data-page="ranking" onclick="navigate('ranking')" id="nav-ranking">
+      <i data-lucide="flame" width="22" height="22"></i>
+      <span>Ranking</span>
+    </button>
+    <button class="nav-item" data-page="profile" onclick="navigate('profile')" id="nav-profile">
+      <i data-lucide="user" width="22" height="22"></i>
+      <span>Perfil</span>
+    </button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════
+       MODAL / TOAST
+  ══════════════════════════════════════════ -->
+  <div class="modal-overlay hidden" id="modal-overlay" onclick="closeModal()"></div>
+  <div class="modal hidden" id="modal">
+    <div class="modal-header">
+      <h3 id="modal-title"></h3>
+      <button class="icon-btn" onclick="closeModal()"><i data-lucide="x" width="18" height="18"></i></button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ══════════════════════════════════════════
+       SUCCESS OVERLAY (post-submit)
+  ══════════════════════════════════════════ -->
+  <div class="success-overlay hidden" id="success-overlay">
+    <div class="success-card">
+      <div class="success-icon">✅</div>
+      <h2>Denúncia publicada!</h2>
+      <p id="success-score-text"></p>
+      <p class="success-sub">Outros usuários podem validar e confirmar o problema. Você receberá notificações sobre atualizações.</p>
+      <button class="btn btn-primary" onclick="afterSubmit()">Ver no Feed</button>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- App JS -->
+  <script src="js/score.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
